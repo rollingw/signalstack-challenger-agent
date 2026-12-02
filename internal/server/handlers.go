@@ -2435,9 +2435,10 @@ func (s *Server) handleRepaints(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleSyncZeroLines(w http.ResponseWriter, r *http.Request) {
 	var req struct {
-		ZeroLines   []*journal.PositionZeroLine `json:"zero_lines"`
-		Repaints    []*journal.PositionRepaint  `json:"repaints,omitempty"`
-		ReplaceOpen bool                        `json:"replace_open,omitempty"`
+		ZeroLines       []*journal.PositionZeroLine `json:"zero_lines"`
+		Repaints        []*journal.PositionRepaint  `json:"repaints,omitempty"`
+		ReplaceOpen     bool                        `json:"replace_open,omitempty"`
+		ReplaceRepaints bool                        `json:"replace_repaints,omitempty"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		s.writeJSON(w, http.StatusBadRequest, map[string]any{"error": "invalid_json", "message": err.Error()})
@@ -2447,7 +2448,7 @@ func (s *Server) handleSyncZeroLines(w http.ResponseWriter, r *http.Request) {
 		s.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "sqlite_unavailable"})
 		return
 	}
-	if err := s.journal.SQLite().SyncZeroLinesAndRepaints(r.Context(), req.ZeroLines, req.Repaints, req.ReplaceOpen); err != nil {
+	if err := s.journal.SQLite().SyncZeroLinesAndRepaints(r.Context(), req.ZeroLines, req.Repaints, req.ReplaceOpen, req.ReplaceRepaints); err != nil {
 		s.writeJSON(w, http.StatusInternalServerError, map[string]any{"error": "sync_failed", "message": err.Error()})
 		return
 	}

@@ -1202,12 +1202,15 @@ func (s *SQLiteJournal) ReconcilePositions(ctx context.Context, positions []*bro
 
 // SyncZeroLinesAndRepaints upserts active zero-line pair anchors and appends
 // deduplicated position repaint / zero-line breach events into SQLite.
+// When replaceRepaints is true, replaces position_repaints atomically with repaints.
 func (s *SQLiteJournal) SyncZeroLinesAndRepaints(
 	ctx context.Context,
 	zeroLines []*PositionZeroLine,
 	repaints []*PositionRepaint,
 	replaceOpen bool,
+	replaceRepaints ...bool,
 ) error {
+	pruneRepaints := len(replaceRepaints) > 0 && replaceRepaints[0]
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return fmt.Errorf("failed to begin zero-line sync tx: %w", err)
@@ -1291,6 +1294,12 @@ func (s *SQLiteJournal) SyncZeroLinesAndRepaints(
 			for _, sSym := range stale {
 				_, _ = tx.ExecContext(ctx, `DELETE FROM position_zero_lines WHERE active_symbol = ?;`, sSym)
 			}
+		}
+	}
+
+	if pruneRepaints {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM position_repaints;`); err != nil {
+			return fmt.Errorf("failed to prune position_repaints before full replace: %w", err)
 		}
 	}
 
