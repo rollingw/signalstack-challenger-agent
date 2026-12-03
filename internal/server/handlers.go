@@ -805,11 +805,27 @@ func buildClosedTradeLedger(trades []*journal.PaperTrade, neonMeta *journal.Neon
 				exDay = exDT.In(cstLocation).Format("2006-01-02")
 			}
 			key := sym + "|" + exDay
-			if matches := brokerBySymExit[key]; len(matches) > 0 {
+			matches := brokerBySymExit[key]
+			// Post-bootstrap (2026-10-19+), never display unmatched Main-Strategy zz_trades
+			// that were not actually executed on the Challenger broker.
+			if len(brokerCycles) > 0 && exDay >= "2026-10-19" && len(matches) == 0 {
+				continue
+			}
+			if len(matches) > 0 {
 				bc := matches[0]
 				brokerBySymExit[key] = matches[1:]
 				usedBrokerIDs[bc.ID] = true
 				isBroker = true
+				origEnDay := ""
+				if !enDT.IsZero() {
+					origEnDay = enDT.In(cstLocation).Format("2006-01-02")
+				}
+				if !bc.EntryDate.IsZero() {
+					enDT = bc.EntryDate
+				}
+				if !bc.ExitDate.IsZero() {
+					exDT = bc.ExitDate
+				}
 				if bc.EntryPrice > 0 {
 					enPx = bc.EntryPrice
 				}
@@ -824,6 +840,16 @@ func buildClosedTradeLedger(trades []*journal.PaperTrade, neonMeta *journal.Neon
 				}
 				pl = bc.PL
 				plPct = bc.PLPct
+				if bc.BarsHeld > 0 {
+					bars = bc.BarsHeld
+				}
+				bcEnDay := ""
+				if !bc.EntryDate.IsZero() {
+					bcEnDay = bc.EntryDate.In(cstLocation).Format("2006-01-02")
+				}
+				if bc.BuySignal != "" && (bc.BuySignal != "Challenger M7d (Intraday T+0) Entry" || (bcEnDay != "" && origEnDay != "" && bcEnDay != origEnDay)) {
+					buySig = bc.BuySignal
+				}
 				if bc.ExitReason != "" && !strings.HasPrefix(bc.ExitReason, "sig-") {
 					exRsn = bc.ExitReason
 				}
@@ -2055,13 +2081,21 @@ func (s *Server) handleTrades(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	trades, err := s.journal.SQLite().GetRecentTrades(ctx, limit)
+	rawTrades, err := s.journal.SQLite().GetRecentTrades(ctx, limit)
 	if err != nil {
 		s.writeJSON(w, http.StatusInternalServerError, map[string]any{
 			"error":   "database_error",
 			"message": err.Error(),
 		})
 		return
+	}
+
+	trades := make([]*journal.PaperTrade, 0, len(rawTrades))
+	for _, t := range rawTrades {
+		if t == nil || isCanceledOrTestSignal(t.SignalID) {
+			continue
+		}
+		trades = append(trades, t)
 	}
 
 	s.writeJSON(w, http.StatusOK, map[string]any{

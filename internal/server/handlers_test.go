@@ -117,6 +117,40 @@ func TestBuildClosedTradeLedgerAndDashboardHTML(t *testing.T) {
 				PLPct:      7.84,
 				BarsHeld:   3,
 			},
+			// Pre-bootstrap closed zz_trade (< 2026-10-19) should remain in historical ledger
+			{
+				ID:         "zz-pre",
+				Symbol:     "FAS",
+				State:      "closed",
+				BuySignal:  "LL of 2026-10-14 12:00",
+				EntryDate:  time.Date(2026, 10, 14, 12, 0, 0, 0, time.UTC),
+				EntryPrice: 170.00,
+				Shares:     14,
+				Cost:       2380.00,
+				ExitDate:   time.Date(2026, 10, 15, 16, 0, 0, 0, time.UTC),
+				ExitPrice:  175.00,
+				ExitReason: "LH of 2026-10-15 16:00",
+				PL:         70.00,
+				PLPct:      2.94,
+				BarsHeld:   4,
+			},
+			// Matched post-bootstrap zz_trade should adopt exact broker EntryDate & ExitDate
+			{
+				ID:         "zz-matched-tza",
+				Symbol:     "TZA",
+				State:      "closed",
+				BuySignal:  "HL of 2026-10-20 12:00",
+				EntryDate:  time.Date(2026, 10, 20, 12, 0, 0, 0, time.UTC),
+				EntryPrice: 40.00,
+				Shares:     50,
+				Cost:       2000.00,
+				ExitDate:   time.Date(2026, 10, 29, 12, 0, 0, 0, time.UTC),
+				ExitPrice:  44.00,
+				ExitReason: "LH of 2026-10-29 12:00",
+				PL:         200.00,
+				PLPct:      10.00,
+				BarsHeld:   20,
+			},
 		},
 		ChallengerExits: []*journal.NeonChallengerExit{
 			{
@@ -131,10 +165,23 @@ func TestBuildClosedTradeLedgerAndDashboardHTML(t *testing.T) {
 
 	rows, weeks := buildClosedTradeLedger(trades, neonMeta)
 	if len(rows) != 3 {
-		t.Fatalf("expected 3 closed ledger rows (excluding canceled Oct 28 TNA, including filled Oct 29 TZA), got %d", len(rows))
+		t.Fatalf("expected 3 closed ledger rows (2 broker fills + 1 pre-bootstrap zz_trade; excluding canceled Oct 28 TNA & unmatched post-Oct-19 zz_trade LABU), got %d", len(rows))
 	}
-	if len(weeks) != 1 || weeks[0] != "2026-10-26" {
-		t.Fatalf("expected week 2026-10-26, got %v", weeks)
+	for _, r := range rows {
+		if r.Symbol == "LABU" {
+			t.Fatalf("unmatched post-Oct-19 zz_trade LABU should not leak into Challenger ledger")
+		}
+		if r.Symbol == "TZA" {
+			if !strings.HasPrefix(r.EntryDate, "2026-10-29 ") || !strings.HasPrefix(r.ExitDate, "2026-10-29 ") {
+				t.Fatalf("matched TZA row should preserve broker EntryDate/ExitDate (2026-10-29), got entry=%q exit=%q", r.EntryDate, r.ExitDate)
+			}
+			if r.BarsHeld != 1 {
+				t.Fatalf("matched TZA row should preserve broker BarsHeld (1), not zz_trades (20), got %d", r.BarsHeld)
+			}
+		}
+	}
+	if len(weeks) != 2 || weeks[0] != "2026-10-26" || weeks[1] != "2026-10-12" {
+		t.Fatalf("expected weeks [2026-10-26 2026-10-12], got %v", weeks)
 	}
 
 	acct := &broker.Account{
@@ -375,5 +422,53 @@ func TestZeroLinesAndRepaintsSyncAndDashboardRender(t *testing.T) {
 	repaintsIdx := strings.Index(htmlOut, "Entry Pivot Repaints &amp; Zero-Line Audit Log")
 	if ledgerIdx < 0 || repaintsIdx < 0 || ledgerIdx >= repaintsIdx {
 		t.Fatalf("expected Historical & Live Trade Ledger (idx=%d) to render above Entry Pivot Repaints & Zero-Line Audit Log (idx=%d)", ledgerIdx, repaintsIdx)
+	}
+}
+
+func TestHandleTradesFiltersCanceledSignals(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test_trades.db")
+	sqliteJ, err := journal.NewSQLiteJournal(dbPath, 100000.0, 2.0, "2026-09-28")
+	if err != nil {
+		t.Fatalf("failed to create sqlite journal: %v", err)
+	}
+	defer sqliteJ.Close()
+
+	ctx := httptest.NewRequest(http.MethodGet, "/trades", nil).Context()
+	// Seed 1 filled BUY/SELL cycle + 1 canceled Oct 28 SELL
+	if err := sqliteJ.ApplyBuy(ctx, "SPXL", 8, 287.25, "sig-buy-SPXL-202610281200-8"); err != nil {
+		t.Fatalf("ApplyBuy SPXL failed: %v", err)
+	}
+	if _, err := sqliteJ.ApplySell(ctx, "SPXL", 8, 288.25, "sig-exit-ch-SPXL-202610281100-8"); err != nil {
+		t.Fatalf("ApplySell SPXL failed: %v", err)
+	}
+	if err := sqliteJ.ApplyBuy(ctx, "TNA", 41, 58.41, "sig-buy-TNA-202610271200-41"); err != nil {
+		t.Fatalf("ApplyBuy TNA failed: %v", err)
+	}
+	if _, err := sqliteJ.ApplySell(ctx, "TNA", 41, 59.664, "sig-exit-ch-TNA-202610281500-41"); err != nil {
+		t.Fatalf("ApplySell TNA failed: %v", err)
+	}
+
+	multiJ := journal.NewMultiJournal(sqliteJ, nil, nil)
+	cfg := &config.Config{
+		Port:          "8080",
+		AccountNumber: "PA3HW1A38DR2",
+		ServiceName:   "SignalStack Challenger Trading Agent",
+	}
+	ssBroker := broker.NewSignalStackBroker("", "", "close", true, sqliteJ)
+	srv := NewServer(cfg, ssBroker, multiJ)
+
+	req := httptest.NewRequest(http.MethodGet, "/trades?limit=50", nil)
+	rr := httptest.NewRecorder()
+	srv.httpServer.Handler.ServeHTTP(rr, req)
+	if rr.Code != http.StatusOK {
+		t.Fatalf("GET /trades returned %d: %s", rr.Code, rr.Body.String())
+	}
+	body := rr.Body.String()
+	if strings.Contains(body, "sig-exit-ch-TNA-202610281500-41") {
+		t.Fatalf("GET /trades should exclude canceled signal sig-exit-ch-TNA-202610281500-41, got: %s", body)
+	}
+	if !strings.Contains(body, "sig-exit-ch-SPXL-202610281100-8") {
+		t.Fatalf("GET /trades missing filled SPXL exit, got: %s", body)
 	}
 }
