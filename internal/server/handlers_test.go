@@ -472,3 +472,69 @@ func TestHandleTradesFiltersCanceledSignals(t *testing.T) {
 		t.Fatalf("GET /trades missing filled SPXL exit, got: %s", body)
 	}
 }
+
+func TestDashboardPositionsRenderPositionDayPL(t *testing.T) {
+	cfg := &config.Config{
+		Port:          "8080",
+		AccountNumber: "PA3HW1A38DR2",
+		ServiceName:   "SignalStack Challenger Trading Agent",
+	}
+	ssBroker := broker.NewSignalStackBroker("", "", "close", true, nil)
+	srv := NewServer(cfg, ssBroker, nil)
+
+	acct := &broker.Account{
+		AccountNumber: "PA3HW1A38DR2",
+		Status:        "ACTIVE",
+		Cash:          96423.34,
+		BuyingPower:   192846.68,
+		Equity:        101090.74,
+		LastEquity:    101092.15,
+		DayPL:         -1.41,
+		UnrealizedPL:  69.00,
+		RealizedPL:    1021.74,
+	}
+	positions := []*broker.Position{
+		{
+			Symbol:          "FAZ",
+			Qty:             62,
+			AvgEntryPrice:   35.70,
+			CurrentPrice:    36.3701,
+			PrevClosePrice:  36.48,
+			DayChange:       -0.1099,
+			DayChangePct:    -0.30,
+			DayPL:           -6.8138,
+			MarketValue:     2254.95,
+			CostBasis:       2213.40,
+			UnrealizedPL:    41.55,
+			UnrealizedPLPct: 1.88,
+		},
+		{
+			Symbol:          "TZA",
+			Qty:             45,
+			AvgEntryPrice:   53.00,
+			CurrentPrice:    53.61,
+			PrevClosePrice:  53.49,
+			DayChange:       0.12,
+			DayChangePct:    0.22,
+			DayPL:           5.40,
+			MarketValue:     2412.45,
+			CostBasis:       2385.00,
+			UnrealizedPL:    27.45,
+			UnrealizedPLPct: 1.15,
+		},
+	}
+
+	htmlOut := srv.renderDashboardHTML(acct, positions, nil, nil, nil)
+	if !strings.Contains(htmlOut, ">Today P/L<") {
+		t.Errorf("expected 'Today P/L' table header in dashboard HTML")
+	}
+	if !strings.Contains(htmlOut, "-$6.81 (-0.30%)") {
+		t.Errorf("expected FAZ position DayPL '-$6.81 (-0.30%%)' in dashboard HTML")
+	}
+	if !strings.Contains(htmlOut, "+$5.40 (+0.22%)") {
+		t.Errorf("expected TZA position DayPL '+$5.40 (+0.22%%)' in dashboard HTML")
+	}
+	if strings.Contains(htmlOut, "-$0.11 (-0.30%)") || strings.Contains(htmlOut, "+$0.12 (+0.22%)") {
+		t.Errorf("dashboard HTML should not render per-share DayChange in Today P/L column")
+	}
+}

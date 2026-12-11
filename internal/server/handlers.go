@@ -1437,12 +1437,12 @@ func (s *Server) renderDashboardHTML(
 			}
 			dayColor := "#94a3b8"
 			dayStr := "-"
-			if p.DayChange > 0 {
+			if p.DayPL > 0 {
 				dayColor = "#10b981"
-				dayStr = fmt.Sprintf("+%s (+%.2f%%)", formatCurrency(p.DayChange), p.DayChangePct)
-			} else if p.DayChange < 0 {
+				dayStr = fmt.Sprintf("+%s (+%.2f%%)", formatCurrency(p.DayPL), p.DayChangePct)
+			} else if p.DayPL < 0 {
 				dayColor = "#f87171"
-				dayStr = fmt.Sprintf("%s (%.2f%%)", formatCurrency(p.DayChange), p.DayChangePct)
+				dayStr = fmt.Sprintf("%s (%.2f%%)", formatCurrency(p.DayPL), p.DayChangePct)
 			} else if p.PrevClosePrice > 0 || p.AvgEntryPrice > 0 {
 				dayStr = "$0.00 (0.00%)"
 			}
@@ -1844,7 +1844,7 @@ func (s *Server) renderDashboardHTML(
 							<th style="text-align: right;">Shares</th>
 							<th style="text-align: right;">Fill</th>
 							<th style="text-align: right;">Mark</th>
-							<th style="text-align: right;">Today</th>
+							<th style="text-align: right;">Today P/L</th>
 							<th style="text-align: right;">Mkt Value</th>
 							<th style="text-align: right;">Unrealized P/L</th>
 							<th style="border-left: 2px solid #334155; color: #fbbf24;">Entry Pivot (0-Line)</th>
