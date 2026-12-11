@@ -537,4 +537,16 @@ func TestDashboardPositionsRenderPositionDayPL(t *testing.T) {
 	if strings.Contains(htmlOut, "-$0.11 (-0.30%)") || strings.Contains(htmlOut, "+$0.12 (+0.22%)") {
 		t.Errorf("dashboard HTML should not render per-share DayChange in Today P/L column")
 	}
+	if !strings.Contains(htmlOut, "Total (2 open)") {
+		t.Errorf("expected Total summary row in Active Paper Positions table")
+	}
+	if !strings.Contains(htmlOut, "-$1.41 (-0.03%)") {
+		t.Errorf("expected Total Today P/L '-$1.41 (-0.03%%)' in summary row")
+	}
+	if !strings.Contains(htmlOut, "$4,667.40") {
+		t.Errorf("expected Total Market Value '$4,667.40' in summary row")
+	}
+	if !strings.Contains(htmlOut, "+$69.00 (+1.50%)") {
+		t.Errorf("expected Total Unrealized P/L '+$69.00 (+1.50%%)' in summary row")
+	}
 }

@@ -1429,7 +1429,14 @@ func (s *Server) renderDashboardHTML(
 	if len(positions) == 0 {
 		posRowsHTML = `<tr><td colspan="12" style="text-align: center; color: #94a3b8; padding: 22px; font-size: 13px;">No open positions (Flat cash — Ready for incoming bootstrap buy signals)</td></tr>`
 	} else {
+		var totalPosDayPL, totalPosDayBaseline, totalPosMktVal, totalPosCostBasis, totalPosUnrealPL float64
 		for _, p := range positions {
+			totalPosDayPL += p.DayPL
+			totalPosDayBaseline += p.MarketValue - p.DayPL
+			totalPosMktVal += p.MarketValue
+			totalPosCostBasis += p.CostBasis
+			totalPosUnrealPL += p.UnrealizedPL
+
 			symUp := strings.ToUpper(strings.TrimSpace(p.Symbol))
 			plColor := "#10b981"
 			if p.UnrealizedPL < 0 {
@@ -1523,6 +1530,49 @@ func (s *Server) renderDashboardHTML(
 				formatCSTShort(p.OpenedAt),
 			)
 		}
+
+		totalDayColor := "#94a3b8"
+		totalDayPct := 0.0
+		if totalPosDayBaseline > 0 {
+			totalDayPct = (totalPosDayPL / totalPosDayBaseline) * 100.0
+		}
+		totalDayStr := "$0.00 (0.00%)"
+		if totalPosDayPL > 0 {
+			totalDayColor = "#10b981"
+			totalDayStr = fmt.Sprintf("+%s (+%.2f%%)", formatCurrency(totalPosDayPL), totalDayPct)
+		} else if totalPosDayPL < 0 {
+			totalDayColor = "#f87171"
+			totalDayStr = fmt.Sprintf("%s (%.2f%%)", formatCurrency(totalPosDayPL), totalDayPct)
+		}
+
+		totalUnrealColor := "#94a3b8"
+		totalUnrealPct := 0.0
+		if totalPosCostBasis > 0 {
+			totalUnrealPct = (totalPosUnrealPL / totalPosCostBasis) * 100.0
+		}
+		totalUnrealStr := "$0.00 (+0.00%)"
+		if totalPosUnrealPL > 0 {
+			totalUnrealColor = "#10b981"
+			totalUnrealStr = fmt.Sprintf("+%s (+%.2f%%)", formatCurrency(totalPosUnrealPL), totalUnrealPct)
+		} else if totalPosUnrealPL < 0 {
+			totalUnrealColor = "#f87171"
+			totalUnrealStr = fmt.Sprintf("%s (%.2f%%)", formatCurrency(totalPosUnrealPL), totalUnrealPct)
+		}
+
+		posRowsHTML += fmt.Sprintf(`
+			<tr style="border-top: 2px solid #334155; background: rgba(30, 41, 59, 0.75);">
+				<td colspan="4" style="padding: 10px 12px; font-weight: 800; color: #f8fafc; font-size: 13px;">Total (%d open)</td>
+				<td style="padding: 10px 10px; text-align: right; font-weight: 800; color: %s; white-space: nowrap;">%s</td>
+				<td style="padding: 10px 10px; text-align: right; font-weight: 800; color: #ffffff; white-space: nowrap;">%s</td>
+				<td style="padding: 10px 10px; text-align: right; font-weight: 800; color: %s; white-space: nowrap;">%s</td>
+				<td colspan="5" style="padding: 10px 12px; border-left: 2px solid #334155; font-size: 11px; color: #94a3b8;">Cost Basis: <strong style="color: #e2e8f0;">%s</strong></td>
+			</tr>`,
+			len(positions),
+			totalDayColor, totalDayStr,
+			formatCurrency(totalPosMktVal),
+			totalUnrealColor, totalUnrealStr,
+			formatCurrency(totalPosCostBasis),
+		)
 	}
 
 	// Position Repaints & Zero-Line Events Panel HTML
