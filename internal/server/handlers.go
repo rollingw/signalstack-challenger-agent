@@ -211,7 +211,7 @@ func (s *Server) renderLoginHTML(hasError bool) string {
 		<div style="text-align: center; margin-bottom: 24px;">
 			<div class="icon-circle">⚡</div>
 			<h1 class="title">SIGNALSTACK CHALLENGER</h1>
-			<p class="subtitle">Model 5 (Linear Green Hold &amp; Symmetric Dual-Hybrid)</p>
+			<p class="subtitle">Challenger Epsilon (P5_DIST &bull; nero_algo Green Domain + NERO_RED_EXIT)</p>
 			<div class="badge">
 				<span class="dot"></span>
 				<span>Fly.io Paper Broker &bull; Protected Dashboard</span>
@@ -269,7 +269,7 @@ func (s *Server) handleRoot(w http.ResponseWriter, r *http.Request) {
 
 	s.writeJSON(w, http.StatusOK, map[string]any{
 		"service":           s.cfg.ServiceName,
-		"model":             "Model 5 (Linear Green Hold & Symmetric Dual-Hybrid)",
+		"model":             "Challenger Epsilon (P5_DIST: nero_algo Green Domain + trad_zz >= +6% + NERO_RED_EXIT)",
 		"role":              "challenger",
 		"status":            "running",
 		"broker":            s.broker.Name(),
@@ -1587,7 +1587,7 @@ func (s *Server) renderDashboardHTML(
 			case "ZERO_LINE_FLIP":
 				evtColor = "#e9d5ff"
 				evtBg = "#581c87"
-			case "ZERO_LINE_BREACH", "FLIP_ZERO_STOP", "CATASTROPHIC_STOP":
+			case "ZERO_LINE_BREACH", "FLIP_ZERO_STOP", "CATASTROPHIC_STOP", "NERO_RED_EXIT":
 				evtColor = "#fca5a5"
 				evtBg = "#7f1d1d"
 			}
@@ -1627,7 +1627,7 @@ func (s *Server) renderDashboardHTML(
 		<div class="panel">
 			<div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; flex-wrap: wrap; gap: 8px;">
 				<h2 class="panel-title" style="margin: 0;">Entry Pivot Repaints &amp; Zero-Line Audit Log (%d Events)</h2>
-				<span style="font-size: 11px; color: #c084fc; background: #1e1b4b; border: 1px solid #6366f1; padding: 3px 10px; border-radius: 6px; font-weight: 700;">Zero-Line Flip Engine (Z-I: &plusmn;2%% Pivot + Lin Green Hold)</span>
+				<span style="font-size: 11px; color: #c084fc; background: #1e1b4b; border: 1px solid #6366f1; padding: 3px 10px; border-radius: 6px; font-weight: 700;">Epsilon Engine (P5_DIST: nero_algo Green Domain + NERO_RED_EXIT Flat + Hard Stops)</span>
 			</div>
 			<div style="overflow-x: auto;">
 				<table>
@@ -1828,10 +1828,10 @@ func (s *Server) renderDashboardHTML(
 		<div class="header">
 			<div>
 				<h1 class="app-title">⚡ SignalStack Challenger Trading Agent</h1>
-				<p class="app-subtitle">Model 5 (Linear Green Hold & Symmetric Dual-Hybrid) Execution Gateway &bull; Broker: <span class="pill">%s</span> &bull; Webhook: <span style="color: %s; font-weight: 600;">%s</span> &bull; <span style="color: #a5b4fc; font-weight: 700;">Last Updated: %s</span> &bull; %s</p>
+				<p class="app-subtitle">Challenger Epsilon (P5_DIST: nero_algo Green Domain + NERO_RED_EXIT) Execution Gateway &bull; Broker: <span class="pill">%s</span> &bull; Webhook: <span style="color: %s; font-weight: 600;">%s</span> &bull; <span style="color: #a5b4fc; font-weight: 700;">Last Updated: %s</span> &bull; %s</p>
 			</div>
 			<div style="display: flex; flex-direction: column; align-items: flex-end; gap: 6px;">
-				<span style="display: inline-flex; align-items: center; gap: 6px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(129, 140, 248, 0.5); color: #c7d2fe; padding: 6px 14px; border-radius: 9999px; font-size: 12px; font-weight: 700;">🏆 CHALLENGER MODEL 5 &bull; LINEAR GREEN HOLD &amp; SYMMETRIC DUAL-HYBRID</span>
+				<span style="display: inline-flex; align-items: center; gap: 6px; background: rgba(99, 102, 241, 0.2); border: 1px solid rgba(129, 140, 248, 0.5); color: #c7d2fe; padding: 6px 14px; border-radius: 9999px; font-size: 12px; font-weight: 700;">🏆 CHALLENGER EPSILON (P5_DIST) &bull; NERO GREEN DOMAIN &amp; NERO_RED_EXIT</span>
 				<div style="display: flex; align-items: center; gap: 8px;">
 					<span class="bootstrap-badge">🚀 BOOTSTRAP ACTIVE</span>
 					<span style="color: #c7d2fe; background: #1e293b; border: 1px solid #334155; padding: 4px 10px; border-radius: 6px; font-size: 11px; font-weight: 700;">👤 %s</span>

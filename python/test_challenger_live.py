@@ -51,13 +51,13 @@ def run_live_test():
     log(f"PASS: Agent is healthy (broker: {h['broker']}, bootstrap: {h.get('bootstrap_mode')})", "✅")
     passed += 1
 
-    # 2. Service metadata and Model 5 branding
-    log("Test 2: Service Metadata & Model 5 Branding...", "🧪")
+    # 2. Service metadata and Challenger Epsilon branding
+    log("Test 2: Service Metadata & Challenger Epsilon Branding...", "🧪")
     r = requests.get(f"{AGENT_URL}/", timeout=10)
     assert r.status_code == 200
     meta = r.json()
     assert meta.get("service") == "SignalStack Challenger Trading Agent", f"Unexpected service: {meta.get('service')}"
-    assert meta.get("model") == "Model 5 (Linear Green Hold & Symmetric Dual-Hybrid)", f"Unexpected model: {meta.get('model')}"
+    assert meta.get("model") == "Challenger Epsilon (P5_DIST: nero_algo Green Domain + trad_zz >= +6% + NERO_RED_EXIT)", f"Unexpected model: {meta.get('model')}"
     assert meta.get("role") == "challenger", f"Unexpected role: {meta.get('role')}"
     log(f"PASS: Service identified as {meta['service']} ({meta['model']})", "✅")
     passed += 1

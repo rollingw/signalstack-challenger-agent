@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -548,5 +549,81 @@ func TestDashboardPositionsRenderPositionDayPL(t *testing.T) {
 	}
 	if !strings.Contains(htmlOut, "+$69.00 (+1.50%)") {
 		t.Errorf("expected Total Unrealized P/L '+$69.00 (+1.50%%)' in summary row")
+	}
+}
+
+func TestEpsilonBrandingAndNeroRedExitBadge(t *testing.T) {
+	tmpDir := t.TempDir()
+	dbPath := filepath.Join(tmpDir, "test_epsilon.db")
+	sqliteJ, err := journal.NewSQLiteJournal(dbPath, 100000.0, 2.0, "2026-12-14")
+	if err != nil {
+		t.Fatalf("failed to create sqlite journal: %v", err)
+	}
+	defer sqliteJ.Close()
+
+	if err := sqliteJ.SyncZeroLinesAndRepaints(t.Context(), nil, []*journal.PositionRepaint{{
+		Symbol:             "SPXL",
+		PartnerSymbol:      "SPXS",
+		BarDate:            "2026-12-14 10:45",
+		EventType:          "NERO_RED_EXIT",
+		OrigPivotPrice:     205.06,
+		NewRepaintPrice:    201.50,
+		ActiveVsZeroPct:    -1.74,
+		PartnerLivePrice:   5.12,
+		PartnerVsZeroPct:   1.85,
+		PartnerLinearState: "GREEN",
+		ActionTaken:        "EXIT_FLAT",
+		Note:               "Bar-close nero_algo RED exit",
+	}}, false, false); err != nil {
+		t.Fatalf("failed to log NERO_RED_EXIT repaint: %v", err)
+	}
+
+	multiJ := journal.NewMultiJournal(sqliteJ, nil, nil)
+	cfg := &config.Config{
+		Port:          "8080",
+		AccountNumber: "PA3HW1A38DR2",
+		ServiceName:   "SignalStack Challenger Trading Agent",
+	}
+	ssBroker := broker.NewSignalStackBroker("", "", "close", true, sqliteJ)
+	srv := NewServer(cfg, ssBroker, multiJ)
+
+	// 1. GET / JSON model branding
+	req := httptest.NewRequest(http.MethodGet, "/", nil)
+	req.Header.Set("Accept", "application/json")
+	rec := httptest.NewRecorder()
+	srv.handleRoot(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200 from GET /, got %d", rec.Code)
+	}
+	var rootPayload map[string]any
+	if err := json.Unmarshal(rec.Body.Bytes(), &rootPayload); err != nil {
+		t.Fatalf("failed to unmarshal GET / JSON: %v", err)
+	}
+	wantModel := "Challenger Epsilon (P5_DIST: nero_algo Green Domain + trad_zz >= +6% + NERO_RED_EXIT)"
+	if rootPayload["model"] != wantModel {
+		t.Errorf("GET / JSON model = %q, want %q", rootPayload["model"], wantModel)
+	}
+
+	// 2. Dashboard HTML Epsilon banners + red NERO_RED_EXIT badge
+	acct := &broker.Account{AccountNumber: "PA3HW1A38DR2", Status: "ACTIVE", Cash: 86835.98, Equity: 101042.92}
+	htmlOut := srv.renderDashboardHTML(acct, nil, nil, nil, nil)
+	for _, want := range []string{
+		"CHALLENGER EPSILON (P5_DIST)",
+		"Epsilon Engine (P5_DIST: nero_algo Green Domain + NERO_RED_EXIT Flat + Hard Stops)",
+		"background: #7f1d1d; color: #fca5a5;",
+		">NERO_RED_EXIT<",
+	} {
+		if !strings.Contains(htmlOut, want) {
+			t.Errorf("dashboard HTML missing expected Epsilon snippet %q", want)
+		}
+	}
+	if strings.Contains(htmlOut, "MODEL 5") || strings.Contains(htmlOut, "Model 5") {
+		t.Errorf("dashboard HTML still contains legacy Model 5 branding")
+	}
+
+	// 3. Login HTML Epsilon subtitle
+	loginHTML := srv.renderLoginHTML(false)
+	if !strings.Contains(loginHTML, "Challenger Epsilon (P5_DIST") {
+		t.Errorf("login HTML missing Challenger Epsilon subtitle")
 	}
 }
